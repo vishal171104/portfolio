@@ -7,6 +7,11 @@ module.exports = {
   ],
   theme: {
     extend: {
+      screens: {
+        // Laptop windows with little vertical room (e.g. 1280×720): used to
+        // tighten the decoded view's spacing so the cards clear the stats bar.
+        short: { raw: '(max-height: 760px)' },
+      },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

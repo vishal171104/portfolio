@@ -5,6 +5,7 @@ import { EffectComposer, Bloom, Vignette, Noise } from '@react-three/postprocess
 import { ArrowLeft, ChevronDown, Github, Linkedin, Mail, FileText } from 'lucide-react';
 import * as THREE from 'three';
 import { DEEP_DIVES, DIVE_ORDER, DiveConfig } from '../../data/deep_dives';
+import { damp, wheelPixels, createSnapper } from '../../lib/smoothScroll';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Scroll-driven cinematic, travelled from INSIDE the DNA — deliberately SPARSE.
@@ -94,7 +95,7 @@ const CameraRig = ({ scroll, curve, chapters }: {
   const lookTarget = useRef(new THREE.Vector3());
   const initialized = useRef(false);
 
-  useFrame(() => {
+  useFrame((_, dt) => {
     const f = dwell(scroll.current * (chapters - 1));
     const t = THREE.MathUtils.clamp(f / (chapters - 1), 0, 1);
 
@@ -113,8 +114,9 @@ const CameraRig = ({ scroll, curve, chapters }: {
       initialized.current = true;
     }
 
-    camera.position.lerp(camPos, 0.06);
-    lookTarget.current.lerp(look, 0.08);
+    // Same feel as the old 0.06 / 0.08 per-frame lerps at 60fps, at any frame rate
+    camera.position.lerp(camPos, 1 - Math.exp(-3.7 * Math.min(dt, 0.1)));
+    lookTarget.current.lerp(look, 1 - Math.exp(-5 * Math.min(dt, 0.1)));
     camera.lookAt(lookTarget.current);
   });
   return null;
@@ -140,7 +142,10 @@ const HelixTunnel = ({ curve, accent, stationTs }: {
       const { side, up2 } = frameAt(curve, t);
       const center = curve.getPoint(t);
       const r = TUNNEL_RADIUS * bulgeAt(t, stationTs);
-      const th = t * turns * Math.PI * 2;
+      // Negative angle = right-handed twist. frameAt's (side, up2) basis is
+      // left-handed relative to the travel direction, so a positive angle here
+      // produced mirror-image (left-handed) DNA.
+      const th = -t * turns * Math.PI * 2;
       const pA = center.clone()
         .addScaledVector(side, Math.cos(th) * r)
         .addScaledVector(up2, Math.sin(th) * r);
@@ -385,19 +390,24 @@ const CleanStation = ({ domainId, position, accent, sculpture, isLast, index, sc
 
 interface DeepDiveProps {
   domain: string;
+  // Opens the tour at this chapter (e.g. the role picked in the detail panel)
+  startChapter?: number;
   onBack: () => void;
   onNext: (nextId: string) => void;
 }
 
-const DeepDive: React.FC<DeepDiveProps> = ({ domain, onBack, onNext }) => {
+const DeepDive: React.FC<DeepDiveProps> = ({ domain, startChapter = 0, onBack, onNext }) => {
   const config = DEEP_DIVES[domain] ?? DEEP_DIVES.skills;
   const chapters = config.chapters;
   const N = chapters.length;
   const nextId = DIVE_ORDER[DIVE_ORDER.indexOf(config.id) + 1] ?? null;
   const nextName = nextId ? DEEP_DIVES[nextId].name : null;
 
-  const scroll = useMemo<ScrollState>(() => ({ target: 0, current: 0 }), []);
-  const accumulator = useRef(0);
+  // Start position is read once, at mount (the tour remounts for each visit)
+  const start = THREE.MathUtils.clamp(Math.round(startChapter), 0, Math.max(0, N - 1));
+  const startFrac = N > 1 ? start / (N - 1) : 0;
+  const scroll = useMemo<ScrollState>(() => ({ target: startFrac, current: startFrac }), []);
+  const accumulator = useRef(start * SCROLL_PER_CHAPTER);
   const [showCompletion, setShowCompletion] = useState(false);
 
   const waypoints = useMemo(() => buildWaypoints(config.path, N), [config.path, N]);
@@ -419,28 +429,42 @@ const DeepDive: React.FC<DeepDiveProps> = ({ domain, onBack, onNext }) => {
   const barRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
 
+  const completionShown = useRef(false);
+
   useEffect(() => {
     const TOTAL = SCROLL_PER_CHAPTER * (N - 1);
+    // Input moves a target measured in chapters; each gesture settles on a
+    // chapter once it goes quiet, so a card always comes to rest centred.
+    // A single wheel notch (~100px, 8% of a chapter) must count as intent,
+    // so the 'accidental nudge' threshold sits below it.
+    const snapper = createSnapper({ delay: 200, threshold: 0.05 });
+    const read = () => accumulator.current / SCROLL_PER_CHAPTER;
+    const write = (ch: number) => {
+      accumulator.current = THREE.MathUtils.clamp(ch, 0, N - 1) * SCROLL_PER_CHAPTER;
+    };
+    const move = (px: number) => {
+      accumulator.current = THREE.MathUtils.clamp(accumulator.current + px, 0, TOTAL);
+      snapper.input(read, write);
+    };
 
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      accumulator.current = THREE.MathUtils.clamp(accumulator.current + e.deltaY, 0, TOTAL);
+      move(wheelPixels(e));
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowDown' || e.key === 'PageDown') {
-        e.preventDefault();
-        accumulator.current = Math.min(accumulator.current + 300, TOTAL);
-      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
-        e.preventDefault();
-        accumulator.current = Math.max(accumulator.current - 300, 0);
-      }
+      const now = Math.round(read());
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') write(now + 1);
+      else if (e.key === 'ArrowUp' || e.key === 'PageUp') write(now - 1);
+      else if (e.key === 'Home') write(0);
+      else if (e.key === 'End') write(N - 1);
+      else return;
+      e.preventDefault();
     };
     let touchY = 0;
     const onTouchStart = (e: TouchEvent) => { touchY = e.touches[0].clientY; };
     const onTouchMove = (e: TouchEvent) => {
       e.preventDefault();
-      accumulator.current = THREE.MathUtils.clamp(
-        accumulator.current + (touchY - e.touches[0].clientY) * 2.5, 0, TOTAL);
+      move((touchY - e.touches[0].clientY) * 2.5);
       touchY = e.touches[0].clientY;
     };
 
@@ -450,9 +474,14 @@ const DeepDive: React.FC<DeepDiveProps> = ({ domain, onBack, onNext }) => {
     window.addEventListener('touchmove', onTouchMove, { passive: false });
 
     let raf = 0;
-    const tick = () => {
+    let lastT = performance.now();
+    const tick = (now: number) => {
+      const dt = (now - lastT) / 1000;
+      lastT = now;
       scroll.target = accumulator.current / TOTAL;
-      scroll.current += (scroll.target - scroll.current) * 0.075;
+      // Same feel as the old 0.075 per-frame lerp at 60fps, at any frame rate
+      scroll.current = damp(scroll.current, scroll.target, 4.7, dt);
+      if (Math.abs(scroll.target - scroll.current) < 1e-5) scroll.current = scroll.target;
 
       const f = scroll.current * (N - 1);
 
@@ -460,7 +489,7 @@ const DeepDive: React.FC<DeepDiveProps> = ({ domain, onBack, onNext }) => {
         if (!el) return;
         const s = THREE.MathUtils.clamp(1 - Math.abs(f - i) * 1.7, 0, 1);
         el.style.opacity = s.toFixed(3);
-        el.style.transform = `translateY(${(1 - s) * 28}px)`;
+        el.style.transform = `translate3d(0, ${((1 - s) * 28).toFixed(2)}px, 0)`;
         el.style.pointerEvents = s > 0.5 ? 'auto' : 'none';
       });
       dotRefs.current.forEach((el, i) => {
@@ -469,16 +498,25 @@ const DeepDive: React.FC<DeepDiveProps> = ({ domain, onBack, onNext }) => {
         el.style.background = active ? config.accent : 'rgba(255,255,255,0.15)';
         el.style.boxShadow = active ? `0 0 10px ${config.accent}` : 'none';
       });
-      if (barRef.current) barRef.current.style.height = `${scroll.current * 100}%`;
-      if (counterRef.current) counterRef.current.innerText = String(Math.min(N, Math.max(1, Math.round(f) + 1))).padStart(2, '0');
+      if (barRef.current) barRef.current.style.transform = `scaleY(${scroll.current.toFixed(4)})`;
+      if (counterRef.current) {
+        const label = String(Math.min(N, Math.max(1, Math.round(f) + 1))).padStart(2, '0');
+        if (counterRef.current.innerText !== label) counterRef.current.innerText = label;
+      }
       if (hintRef.current) hintRef.current.style.opacity = scroll.current < 0.02 ? '1' : '0';
 
-      setShowCompletion(scroll.current > 0.985);
+      // React re-renders only when the summary screen actually toggles
+      const done = scroll.current > 0.985;
+      if (done !== completionShown.current) {
+        completionShown.current = done;
+        setShowCompletion(done);
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
 
     return () => {
+      snapper.cancel();
       window.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('touchstart', onTouchStart);
@@ -537,7 +575,7 @@ const DeepDive: React.FC<DeepDiveProps> = ({ domain, onBack, onNext }) => {
       {/* ── Progress rail ── */}
       <div className="absolute right-4 md:right-8 top-1/2 -translate-y-1/2 z-[120] flex flex-col items-center gap-3">
         <div className="relative w-px h-40 md:h-56 bg-white/10 overflow-hidden rounded-full">
-          <div ref={barRef} className="absolute top-0 left-0 w-full rounded-full" style={{ height: '0%', background: config.accent, boxShadow: `0 0 8px ${config.accent}` }} />
+          <div ref={barRef} className="absolute inset-0 rounded-full origin-top" style={{ transform: 'scaleY(0)', background: config.accent, boxShadow: `0 0 8px ${config.accent}` }} />
         </div>
         <div className="flex flex-col gap-2.5">
           {chapters.map((_, i) => (
@@ -552,7 +590,7 @@ const DeepDive: React.FC<DeepDiveProps> = ({ domain, onBack, onNext }) => {
           key={i}
           ref={(el) => { cardRefs.current[i] = el }}
           className="absolute left-4 right-4 bottom-6 md:left-14 md:right-auto md:bottom-14 md:max-w-md z-[110] will-change-transform"
-          style={{ opacity: i === 0 ? 1 : 0 }}
+          style={{ opacity: i === start ? 1 : 0 }}
         >
           <div className="p-5 md:p-8 rounded-3xl bg-black/55 border border-white/10 backdrop-blur-2xl">
             <div className="flex items-center justify-between gap-3 mb-3">

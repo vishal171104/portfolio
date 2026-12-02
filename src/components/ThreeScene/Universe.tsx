@@ -1,11 +1,12 @@
-import React, { useRef, useMemo } from 'react'
+import React, { useRef, useMemo, useEffect } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Stars, Sparkles, Html } from '@react-three/drei'
 
-export const Constellations = () => {
+export const Constellations = ({ calm = false }: { calm?: boolean }) => {
     const pointsRef = useRef<THREE.Points>(null)
     const linesRef = useRef<THREE.LineSegments>(null)
+    const lineMatRef = useRef<THREE.LineBasicMaterial>(null)
     
     const count = 150
     const [positions, connections] = useMemo(() => {
@@ -38,6 +39,12 @@ export const Constellations = () => {
         const t = state.clock.getElapsedTime() * 0.02
         if (pointsRef.current) pointsRef.current.rotation.y = t
         if (linesRef.current) linesRef.current.rotation.y = t
+        // The connecting lines are landing-page atmosphere only — past the hero
+        // they read as stray scratches cutting through the section cards.
+        if (lineMatRef.current) {
+            lineMatRef.current.opacity = THREE.MathUtils.lerp(lineMatRef.current.opacity, calm ? 0 : 0.05, 0.05)
+            if (linesRef.current) linesRef.current.visible = lineMatRef.current.opacity > 0.002
+        }
     })
 
     return (
@@ -52,13 +59,13 @@ export const Constellations = () => {
                 <bufferGeometry>
                     <bufferAttribute attach="attributes-position" args={[connections, 3]} />
                 </bufferGeometry>
-                <lineBasicMaterial color="#38bdf8" transparent opacity={0.05} />
+                <lineBasicMaterial ref={lineMatRef} color="#38bdf8" transparent opacity={0.05} />
             </lineSegments>
         </group>
     )
 }
 
-export const Nebulae = ({ onSelectDomain }: { onSelectDomain?: (id: string) => void }) => {
+export const Nebulae = ({ onSelectDomain, calm = false }: { onSelectDomain?: (id: string) => void; calm?: boolean }) => {
     const groupRef = useRef<THREE.Group>(null)
     const [hovered, setHovered] = React.useState<number | null>(null)
     const [absorbing, setAbsorbing] = React.useState<number | null>(null)
@@ -85,6 +92,7 @@ export const Nebulae = ({ onSelectDomain }: { onSelectDomain?: (id: string) => v
                     isHovered={hovered === i}
                     isAbsorbing={absorbing === i}
                     othersAbsorbing={absorbing !== null && absorbing !== i}
+                    calm={calm}
                     onHover={(state: boolean) => setHovered(state ? i : null)}
                     onClick={() => {
                         if (absorbing !== null) return
@@ -100,9 +108,19 @@ export const Nebulae = ({ onSelectDomain }: { onSelectDomain?: (id: string) => v
     )
 }
 
-const Orb = ({ id, title, pos, color, scale, isHovered, isAbsorbing, othersAbsorbing, onHover, onClick }: any) => {
+// The orbs are the landing page's shortcuts into each section. Once the visitor
+// moves on (calm), they fade out, drop their labels and stop catching the
+// pointer — otherwise they sit behind the section cards as big tinted discs
+// and swallow hover events meant for the helix.
+const Orb = ({ title, pos, color, scale, isHovered, isAbsorbing, othersAbsorbing, calm, onHover, onClick }: any) => {
     const meshRef = useRef<THREE.Mesh>(null)
-    const [currentScale, setCurrentScale] = React.useState(scale)
+    const matRef = useRef<THREE.MeshBasicMaterial>(null)
+
+    useEffect(() => {
+        if (!meshRef.current) return
+        meshRef.current.raycast = calm ? () => {} : THREE.Mesh.prototype.raycast
+        if (calm) onHover(false)
+    }, [calm])
 
     useFrame((state, delta) => {
         if (!meshRef.current) return
@@ -113,6 +131,12 @@ const Orb = ({ id, title, pos, color, scale, isHovered, isAbsorbing, othersAbsor
         else if (isHovered) targetScale = scale * 1.5 // Swell on hover
 
         meshRef.current.scale.lerp(new THREE.Vector3(targetScale/scale, targetScale/scale, targetScale/scale), 0.05)
+
+        if (matRef.current) {
+            const targetOpacity = calm ? 0 : isAbsorbing ? 0.8 : isHovered ? 0.4 : 0.1
+            matRef.current.opacity = THREE.MathUtils.lerp(matRef.current.opacity, targetOpacity, 0.06)
+            meshRef.current.visible = matRef.current.opacity > 0.003
+        }
         
         if (!isAbsorbing) {
              meshRef.current.position.y += Math.sin(state.clock.elapsedTime + pos[0]) * 0.02
@@ -128,9 +152,9 @@ const Orb = ({ id, title, pos, color, scale, isHovered, isAbsorbing, othersAbsor
             onClick={(e) => { e.stopPropagation(); onClick() }}
         >
             <sphereGeometry args={[scale, 32, 32]} />
-            <meshBasicMaterial color={color} transparent opacity={isAbsorbing ? 0.8 : (isHovered ? 0.4 : 0.1)} side={THREE.BackSide} />
-            
-            {!isAbsorbing && !othersAbsorbing && (
+            <meshBasicMaterial ref={matRef} color={color} transparent opacity={0.1} depthWrite={false} side={THREE.BackSide} />
+
+            {!calm && !isAbsorbing && !othersAbsorbing && (
                 <Html center distanceFactor={15}>
                     <div className={`p-4 rounded-full backdrop-blur-md border transition-all ${isHovered ? 'bg-white/10 opacity-100' : 'bg-transparent border-transparent opacity-50'}`} style={{ borderColor: isHovered ? color : 'transparent' }}>
                         <p className="text-xl font-black uppercase tracking-widest text-white/80">{title}</p>
@@ -141,13 +165,13 @@ const Orb = ({ id, title, pos, color, scale, isHovered, isAbsorbing, othersAbsor
     )
 }
 
-const Universe: React.FC<{ onSelectDomain?: (id: string) => void }> = ({ onSelectDomain }) => {
+const Universe: React.FC<{ onSelectDomain?: (id: string) => void; calm?: boolean }> = ({ onSelectDomain, calm = false }) => {
   return (
     <>
         <Stars radius={150} depth={50} count={6000} factor={4} saturation={0} fade speed={0.5} />
         <Sparkles count={300} size={2} speed={0.3} opacity={0.1} scale={50} color="#38bdf8" />
-        <Constellations />
-        <Nebulae onSelectDomain={onSelectDomain} />
+        <Constellations calm={calm} />
+        <Nebulae onSelectDomain={onSelectDomain} calm={calm} />
     </>
   )
 }
