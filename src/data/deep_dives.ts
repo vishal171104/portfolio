@@ -82,6 +82,14 @@ export const DEEP_DIVES: Record<string, DiveConfig> = {
     intro: 'WHERE I’VE WORKED',
     chapters: [
       {
+        kicker: 'AUG → OCT 2026 — ALINED',
+        title: 'AI + Full-Stack Developer',
+        place: 'ALINED',
+        metric: '5 core tools',
+        body: 'Built the sketching core of a 3D design tool — a pen with tunable smoothing, wand-style surface picking, staircases whose geometry guides every railing, and a copy-lasso that duplicates filled planes, not just their outlines.',
+        chips: ['React', '2D/3D Geometry', 'Supabase', 'Tailwind · shadcn/ui'],
+      },
+      {
         kicker: '2026 — DIGIT7 INDIA',
         title: 'AI/ML Intern — Computer Vision',
         place: 'DIGIT7',
@@ -116,7 +124,7 @@ export const DEEP_DIVES: Record<string, DiveConfig> = {
     ],
     completion: {
       headline: 'That’s My Path',
-      sub: '4 internships · 2024–2026 · all real production work',
+      sub: '5 roles · 2024–2026 · all real production work',
     },
   },
 
