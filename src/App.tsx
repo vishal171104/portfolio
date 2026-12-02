@@ -50,12 +50,12 @@ const DOMAINS = [
         title: "Navigating the frontier of applied research.",
         desc: "Bridging the gap between theoretical machine learning and production-ready applications."
     },
-    stats: { count: 4, label: 'Internships' },
+    stats: { count: 5, label: 'Roles' },
     details: [
+        { label: 'Alined', value: 'AI + Full-Stack Developer' },
         { label: 'Digit7', value: 'AI/ML Intern — Computer Vision' },
         { label: 'SST · NRL', value: 'Full-Stack Dev Intern' },
-        { label: 'NUS', value: 'ML Academic Intern' },
-        { label: 'GreenOrange', value: 'Frontend Intern' }
+        { label: 'NUS · GreenOrange', value: 'ML Academic & Frontend Intern' }
     ]
   },
   {
@@ -119,6 +119,13 @@ const PROJECTS = [
 ]
 
 const EXPERIENCE_TIMELINE = [
+  {
+    id: 'alined', period: '2026', dates: 'Aug – Oct 2026',
+    company: 'Alined', fullName: 'Alined — 3D Sketching Platform',
+    role: 'AI + Full-Stack Developer', highlight: '5 core tools',
+    tech: ['React', '2D/3D Geometry', 'Supabase', 'Tailwind · shadcn/ui'],
+    desc: 'Engineered the drawing core of a 3D sketching tool: smoothed freehand strokes, a magic-wand surface picker, parametric staircases that anchor metal and glass railings, and a copy-lasso that clones whole planes. Also untangled the frontend into geometry, input, renderer and state modules.',
+  },
   {
     id: 'digit7', period: '2026',
     company: 'Digit7', fullName: 'Digit7 India Pvt. Ltd.',
@@ -602,7 +609,7 @@ const App: React.FC = () => {
                     <div className="flex gap-3 md:gap-16 flex-1 justify-center shrink-0">
                         {[
                             { label: 'Built', value: '04', icon: Database },
-                            { label: 'Internships', value: '04', icon: Cpu },
+                            { label: 'Roles', value: '05', icon: Cpu },
                             { label: 'CGPA', value: '7.57', icon: Activity },
                             { label: 'Coding', value: '4Y', icon: Terminal }
                         ].map((stat, i) => (
@@ -739,6 +746,9 @@ const App: React.FC = () => {
                                                                 <p className="text-[0.58rem] font-black tracking-wider" style={{ color: '#a855f7' }}>
                                                                     {exp.company} &mdash; <span className="text-white/30 font-normal">{exp.fullName}</span>
                                                                 </p>
+                                                                {exp.dates && (
+                                                                    <p className="text-[0.5rem] tracking-[0.2em] uppercase text-white/35 mt-0.5">{exp.dates}</p>
+                                                                )}
                                                             </div>
                                                             <span className="text-[0.5rem] font-black text-[#38bdf8] shrink-0 ml-2">{exp.highlight}</span>
                                                         </div>
