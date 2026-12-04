@@ -6,6 +6,7 @@ import { ArrowLeft, ChevronDown, Github, Linkedin, Mail, FileText } from 'lucide
 import * as THREE from 'three';
 import { DEEP_DIVES, DIVE_ORDER, DiveConfig } from '../../data/deep_dives';
 import { damp, wheelPixels, createSnapper } from '../../lib/smoothScroll';
+import SketchPad from '../SketchPad';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Scroll-driven cinematic, travelled from INSIDE the DNA — deliberately SPARSE.
@@ -451,7 +452,10 @@ const DeepDive: React.FC<DeepDiveProps> = ({ domain, startChapter = 0, onBack, o
       e.preventDefault();
       move(wheelPixels(e));
     };
+    // Drawing on the sketch pad (or using its slider) must not move the tour
+    const inDemo = (t: EventTarget | null) => !!(t as HTMLElement)?.closest?.('[data-no-tour-scroll], input, textarea');
     const onKey = (e: KeyboardEvent) => {
+      if (inDemo(e.target)) return;
       const now = Math.round(read());
       if (e.key === 'ArrowDown' || e.key === 'PageDown') write(now + 1);
       else if (e.key === 'ArrowUp' || e.key === 'PageUp') write(now - 1);
@@ -463,6 +467,7 @@ const DeepDive: React.FC<DeepDiveProps> = ({ domain, startChapter = 0, onBack, o
     let touchY = 0;
     const onTouchStart = (e: TouchEvent) => { touchY = e.touches[0].clientY; };
     const onTouchMove = (e: TouchEvent) => {
+      if (inDemo(e.target)) return;
       e.preventDefault();
       move((touchY - e.touches[0].clientY) * 2.5);
       touchY = e.touches[0].clientY;
@@ -609,6 +614,11 @@ const DeepDive: React.FC<DeepDiveProps> = ({ domain, startChapter = 0, onBack, o
             <p className="text-[0.72rem] md:text-[0.8rem] leading-relaxed text-white/50 mb-4">
               {ch.body}
             </p>
+            {ch.demo === 'sketch' && (
+              <div className="mb-4">
+                <SketchPad accent={config.accent} height={150} />
+              </div>
+            )}
             <div className="flex flex-wrap gap-1.5">
               {ch.chips.map((chip) => (
                 <span key={chip} className="text-[0.5rem] md:text-[0.55rem] font-black tracking-wider px-2.5 py-1 rounded-full border border-white/10 text-white/60 bg-white/5">

@@ -7,7 +7,7 @@ import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { 
   Code2, BrainCircuit, Layers, GraduationCap, X, 
-  Terminal, Activity, ShieldCheck, Database, Cpu, Mail, Github, Linkedin, MousePointerClick
+  Terminal, Activity, ShieldCheck, Database, Cpu, Mail, Github, Linkedin, MousePointerClick, Sparkles
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import Universe from './components/ThreeScene/Universe'
@@ -274,7 +274,8 @@ const App: React.FC = () => {
   const prevStage = useRef(viewStage)
   if (viewStage === 'detail' && prevStage.current !== 'detail') panelOrigin.current = activeDomain
   prevStage.current = viewStage
-  const [showTerminal, setShowTerminal] = useState(false)
+  // Terminal overlay: 'boot' from the landing icon, 'ask' from the Ask button
+  const [terminal, setTerminal] = useState<null | 'boot' | 'ask'>(null)
   const [showGuide, setShowGuide] = useState(false)   // one-time nav hint in the decoded view
   const guideShownRef = useRef(false)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -448,6 +449,15 @@ const App: React.FC = () => {
 
         {/* RECRUITER HUD */}
         <nav className="fixed top-4 right-4 md:top-8 md:right-8 z-[100] flex gap-2 md:gap-4 pointer-events-auto">
+            <Magnetic strength={0.35}>
+                <button
+                    onClick={() => setTerminal('ask')}
+                    title="Ask a question about my work"
+                    className="px-3 py-1.5 md:px-6 md:py-2 rounded-full border border-primary/30 bg-primary/10 text-primary backdrop-blur-xl text-[0.5rem] md:text-[0.6rem] font-black tracking-[0.2em] md:tracking-[0.3em] uppercase hover:bg-white hover:text-black hover:border-white transition-all flex items-center gap-2 md:gap-3"
+                >
+                    <Sparkles size={12} /> Ask
+                </button>
+            </Magnetic>
             {[
                 { label: 'Resume', icon: Activity, href: 'Vishal_S_I_Resume.pdf', download: true },
                 { label: 'GitHub', icon: Github, href: 'https://github.com/vishal171104' }
@@ -517,7 +527,7 @@ const App: React.FC = () => {
                             <Linkedin size={20} className="text-white/20 hover:text-primary transition-colors cursor-pointer" />
                         </a>
                         <button
-                            onClick={() => setShowTerminal(true)}
+                            onClick={() => setTerminal('boot')}
                             title="Open terminal"
                             className="group relative"
                         >
@@ -721,9 +731,9 @@ const App: React.FC = () => {
 
       {/* ── MUTATION LOG TERMINAL ── */}
       <AnimatePresence>
-        {showTerminal && (
+        {terminal && (
           <div data-overlay-open>
-            <MutationLog onClose={() => setShowTerminal(false)} />
+            <MutationLog mode={terminal} onClose={() => setTerminal(null)} />
           </div>
         )}
       </AnimatePresence>

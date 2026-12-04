@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { ArrowLeft, ChevronLeft, ChevronRight, Box } from 'lucide-react'
 import { PROJECTS, EXPERIENCE_TIMELINE, SKILLS_TECH, EDUCATION, GENES, GENE_COLORS, genesForSkill } from '@/data/profile'
 import { DEEP_DIVES } from '@/data/deep_dives'
+import SketchPad from './SketchPad'
 
 // The panel that opens from a section card. Every title in it is clickable:
 // a role, project or qualification opens its full details (beside the list
@@ -45,6 +46,12 @@ function itemsFor(domainId: string, color: string): Item[] {
           <p className="text-[13px] text-white/50 mb-4">{r.fullName}{r.dates ? ` · ${r.dates}` : ` · ${r.period}`}</p>
           <p className="text-[15px] leading-relaxed text-white/80 mb-5">{r.desc}</p>
           <Chips items={r.tech} color={color} />
+          {r.id === 'alined' && (
+            <div className="mt-6">
+              <p className="text-[12px] font-bold uppercase tracking-[0.2em] text-white/50 mb-2.5">Try the pen</p>
+              <SketchPad accent={color} />
+            </div>
+          )}
         </>
       ),
     }))
@@ -180,6 +187,7 @@ const DetailPanel: React.FC<Props> = ({ domain, domains, layoutKey, onClose, onS
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement)?.closest?.('input, textarea')) return
+      if (document.querySelector('[data-overlay-open]')) return // the terminal is on top
       if (e.key === 'Escape') onClose()
       else if (e.key === 'ArrowLeft') onSwitch(prev.id)
       else if (e.key === 'ArrowRight') onSwitch(next.id)
@@ -224,7 +232,8 @@ const DetailPanel: React.FC<Props> = ({ domain, domains, layoutKey, onClose, onS
     >
       {/* ── Header: section, quick switch to the neighbours, back ── */}
       <div className="flex items-center gap-3 md:gap-5 px-5 py-4 md:px-10 md:py-7 border-b border-white/10 shrink-0">
-        <div className="p-3 md:p-4 rounded-2xl bg-white/5 border border-white/10 shrink-0">
+        {/* Icon hidden on narrow phones so the section name never truncates */}
+        <div className="hidden sm:block p-3 md:p-4 rounded-2xl bg-white/5 border border-white/10 shrink-0">
           <domain.icon size={22} style={{ color: domain.color }} />
         </div>
         <div className="min-w-0 flex-1">

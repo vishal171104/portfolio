@@ -9,6 +9,7 @@ export interface DiveChapter {
   metric?: string     // highlighted stat shown next to the kicker
   place?: string      // experience: company name for the 3D gate signage
   sculpture?: 'cards' | 'dumbbell' | 'crates' | 'pin'  // projects: primitive totem
+  demo?: 'sketch'     // an interactive demo shown inside the chapter card
 }
 
 export interface DiveCompletion {
@@ -86,6 +87,7 @@ export const DEEP_DIVES: Record<string, DiveConfig> = {
         title: 'AI + Full-Stack Developer',
         place: 'ALINED',
         metric: '5 core tools',
+        demo: 'sketch',
         body: 'Built the sketching core of a 3D design tool — a pen with tunable smoothing, wand-style surface picking, staircases whose geometry guides every railing, and a copy-lasso that duplicates filled planes, not just their outlines.',
         chips: ['React', '2D/3D Geometry', 'Supabase', 'Tailwind · shadcn/ui'],
       },

@@ -1,0 +1,16 @@
+# Cloudflare Worker for the portfolio's "ask" command. Setup: see README.md.
+name = "genome-chat"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Pages allowed to call this worker (comma-separated, exact origins)
+ALLOWED_ORIGINS = "https://vishal171104.github.io,http://localhost:5173,http://localhost:4173"
+
+# 5 questions per minute per visitor IP. Also set a monthly spend limit on
+# the API key's workspace in the Claude Console (see README.md).
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 5, period = 60 }
