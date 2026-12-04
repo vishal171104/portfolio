@@ -369,10 +369,19 @@ const CleanStation = ({ domainId, position, accent, sculpture, isLast, index, sc
                 <boxGeometry args={[1.3, 0.08, 1.7]} />
                 <meshStandardMaterial color="#04120a" emissive={accent} emissiveIntensity={1.1} roughness={0.4} />
               </mesh>
+              {/* glowing spine binds the two covers into one open book */}
+              <mesh position={[0, -0.05, 0]}>
+                <boxGeometry args={[0.12, 0.1, 1.7]} />
+                <meshBasicMaterial color={accent} toneMapped={false} />
+              </mesh>
               {isLast && (
                 <group position={[0, 1.5, 0]}>
                   <mesh><boxGeometry args={[1.7, 0.1, 1.7]} /><meshStandardMaterial color="#04120a" emissive={accent} emissiveIntensity={1} roughness={0.4} /></mesh>
                   <mesh position={[0, -0.32, 0]}><boxGeometry args={[0.75, 0.55, 0.75]} /><meshStandardMaterial color="#04120a" emissive={accent} emissiveIntensity={0.7} roughness={0.4} /></mesh>
+                  {/* tassel: cord across the board, then hanging from the edge */}
+                  <mesh position={[0.42, 0.07, 0]}><boxGeometry args={[0.85, 0.03, 0.03]} /><meshBasicMaterial color={accent} toneMapped={false} /></mesh>
+                  <mesh position={[0.85, -0.2, 0]}><boxGeometry args={[0.03, 0.55, 0.03]} /><meshBasicMaterial color={accent} toneMapped={false} /></mesh>
+                  <mesh position={[0.85, -0.52, 0]}><sphereGeometry args={[0.09, 10, 10]} /><meshBasicMaterial color={accent} toneMapped={false} /></mesh>
                 </group>
               )}
             </group>
